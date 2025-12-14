@@ -39,12 +39,10 @@ onMounted(async () => {
             <div class="text">{{ now.text }}</div>
             <el-divider />
             <el-descriptions :column="2" size="small" border>
-              <el-descriptions-item label="体感温度">{{ now.feelsLike }}°C</el-descriptions-item>
               <el-descriptions-item label="相对湿度">{{ now.humidity }}%</el-descriptions-item>
-              <el-descriptions-item label="风向">{{ now.windDir }}</el-descriptions-item>
+              <el-descriptions-item label="风向">{{ now.windDir }}风</el-descriptions-item>
               <el-descriptions-item label="风力">{{ now.windScale }}级</el-descriptions-item>
-              <el-descriptions-item label="气压">{{ now.pressure }}hPa</el-descriptions-item>
-              <el-descriptions-item label="能见度">{{ now.vis }}km</el-descriptions-item>
+              <el-descriptions-item label="更新时间">{{ now.reportTime }}</el-descriptions-item>
             </el-descriptions>
           </div>
         </el-card>
@@ -53,7 +51,7 @@ onMounted(async () => {
       <el-col :span="14">
         <el-card>
           <template #header>
-            <span>7日天气预抠</span>
+            <span>4日天气预报</span>
           </template>
           <div class="forecast">
             <div v-for="(item, i) in forecast" :key="i" class="forecast-item">

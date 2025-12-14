@@ -26,6 +26,23 @@ demo/
 └── README.md
 ```
 
+## 配置说明
+
+### 天气功能配置（必须）
+
+天气查询功能使用**高德地图天气API**，需要配置API Key才能正常使用：
+
+1. 访问 [高德开放平台](https://console.amap.com/dev/key/app) 注册并登录
+2. 创建应用，选择「**Web服务**」类型
+3. 复制生成的 Key
+4. 打开 `server/routes/weather.js`，将 `YOUR_AMAP_KEY_HERE` 替换为你的 Key：
+
+```javascript
+const API_KEY = 'YOUR_AMAP_KEY_HERE'  // ← 替换为你的高德API Key
+```
+
+> ⚠️ 注意：请勿将包含真实API Key的代码提交到公开仓库
+
 ## 运行步骤
 
 ### 1. 启动后端服务

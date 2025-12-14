@@ -2,29 +2,45 @@ const express = require('express')
 const axios = require('axios')
 const router = express.Router()
 
-const API_KEY = '5988a67caf0e42b394d264d5333412bc'
-const LOCATION = '101020100' // 上海
-const BASE_URL = 'https://devapi.qweather.com/v7'
+// 高德天气API配置 - 请替换为你自己的Key
+// 申请地址: https://console.amap.com/dev/key/app (选择Web服务类型)
+const API_KEY = 'YOUR_AMAP_KEY_HERE'
+const CITY_CODE = '310000' // 上海市adcode
+const BASE_URL = 'https://restapi.amap.com/v3/weather/weatherInfo'
 
-const cache = { now: null, forecast: null, indices: null, ts: 0 }
+const cache = { now: null, forecast: null, ts: 0 }
 const CACHE_TTL = 10 * 60 * 1000 // 10分钟缓存
 
 const fetchWeather = async () => {
   const now = Date.now()
-  if (cache.ts && now - cache.ts < CACHE_TTL) {
+  if (cache.ts && now - cache.ts < CACHE_TTL && cache.now && cache.forecast) {
     return cache
   }
 
   try {
-    const [nowRes, forecastRes, indicesRes] = await Promise.all([
-      axios.get(`${BASE_URL}/weather/now`, { params: { key: API_KEY, location: LOCATION } }),
-      axios.get(`${BASE_URL}/weather/7d`, { params: { key: API_KEY, location: LOCATION } }),
-      axios.get(`${BASE_URL}/indices/1d`, { params: { key: API_KEY, location: LOCATION, type: '3,5' } })
+    const [liveRes, forecastRes] = await Promise.all([
+      axios.get(BASE_URL, { params: { key: API_KEY, city: CITY_CODE, extensions: 'base' } }),
+      axios.get(BASE_URL, { params: { key: API_KEY, city: CITY_CODE, extensions: 'all' } })
     ])
 
-    cache.now = nowRes.data.code === '200' ? nowRes.data.now : null
-    cache.forecast = forecastRes.data.code === '200' ? forecastRes.data.daily : null
-    cache.indices = indicesRes.data.code === '200' ? indicesRes.data.daily : null
+    // 高德API status=1表示成功
+    if (liveRes.data.status === '1' && liveRes.data.lives?.length) {
+      const live = liveRes.data.lives[0]
+      cache.now = {
+        temp: live.temperature,
+        text: live.weather,
+        humidity: live.humidity,
+        windDir: live.winddirection,
+        windScale: live.windpower,
+        reportTime: live.reporttime
+      }
+    }
+
+    if (forecastRes.data.status === '1' && forecastRes.data.forecasts?.length) {
+      const forecast = forecastRes.data.forecasts[0]
+      cache.forecast = forecast.casts || []
+    }
+
     cache.ts = now
   } catch (e) {
     console.error('[WEATHER] API请求失败:', e.message)
@@ -43,31 +59,26 @@ router.get('/now', async (req, res) => {
 
 router.get('/forecast', async (req, res) => {
   const data = await fetchWeather()
-  if (!data.forecast) {
+  if (!data.forecast || !data.forecast.length) {
     return res.json({ code: 1, msg: '获取预报失败' })
   }
-  const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
-  const forecast = data.forecast.slice(0, 7).map((d, i) => {
-    const date = new Date(d.fxDate)
-    return {
-      date: i === 0 ? '今天' : i === 1 ? '明天' : days[date.getDay()],
-      fxDate: d.fxDate,
-      tempMin: d.tempMin,
-      tempMax: d.tempMax,
-      textDay: d.textDay,
-      textNight: d.textNight,
-      iconDay: d.iconDay
-    }
-  })
+  const dayNames = ['今天', '明天', '后天', '大后天']
+  const forecast = data.forecast.map((d, i) => ({
+    date: dayNames[i] || `第${i + 1}天`,
+    fxDate: d.date,
+    tempMin: d.nighttemp,
+    tempMax: d.daytemp,
+    textDay: d.dayweather,
+    textNight: d.nightweather,
+    windDay: d.daywind,
+    windPower: d.daypower
+  }))
   res.json({ code: 0, data: forecast })
 })
 
+// 高德天气API不提供生活指数，返回空数据
 router.get('/indices', async (req, res) => {
-  const data = await fetchWeather()
-  if (!data.indices) {
-    return res.json({ code: 1, msg: '获取生活指数失败' })
-  }
-  res.json({ code: 0, data: data.indices })
+  res.json({ code: 0, data: [], msg: '高德API暂不支持生活指数' })
 })
 
 module.exports = router
